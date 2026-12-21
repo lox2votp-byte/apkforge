@@ -1557,6 +1557,7 @@
   var KEY_STORE = 'apkforge_gemini_key';
   var OR_KEY_STORE = 'apkforge_openrouter_key';
   var aiAbort = null;
+  var groundSkipped = false;
 
   function provider(){ return ($('aiProvider') && $('aiProvider').value) || 'gemini'; }
   function storeFor(p){ return p === 'openrouter' ? OR_KEY_STORE : KEY_STORE; }
@@ -1588,6 +1589,9 @@
         body: JSON.stringify(body),
         signal: signal
       }).then(function(r){
+        if (r.status === 429 && body.tools && !body.__toolsDropped){
+          body.__toolsDropped = true; groundSkipped = true; delete body.tools; busy = []; attempts = 0; return call(0, 0);
+        }
         if (r.status === 503 || r.status === 429){ if (busy.indexOf(GEMINI_MODELS[i]) < 0) busy.push(GEMINI_MODELS[i]); return call(i + 1, pass); }
         if (r.status === 404) return call(i + 1, pass);
         return r.text().then(function(t){
@@ -1707,6 +1711,7 @@
     $('aiGo').disabled = true;
     $('aiStop').hidden = false;
     aiStatus('');
+    groundSkipped = false;
     aiProgress(10, 'أفهم الفكرة وأكتب الكود…');
 
     var ground = $('aiGround').checked;
@@ -1784,6 +1789,7 @@
         var q = res.meta && res.meta.webSearchQueries;
         if (q && q.length) note = ' بحث في الويب عن: ' + q.join('، ') + '.';
       } catch (e) {}
+      if (groundSkipped) note += ' تم التوليد بدون بحث الويب لأن حصة البحث المجانية انتهت.';
       aiStatus('تم إنشاء التطبيق. راجع المعاينة في الأداة ثم اضغط «تحويل إلى تطبيق APK».' + note, 'ok');
       try { document.getElementById('tool').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     }).catch(function(e){
