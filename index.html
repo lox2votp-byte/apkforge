@@ -1612,10 +1612,7 @@
         }
         if (r.status === 503 || r.status === 429){ if (busy.indexOf(GEMINI_MODELS[i]) < 0) busy.push(GEMINI_MODELS[i]); return call(i + 1, pass); }
         if (r.status === 404) return call(i + 1, pass);
-        return r.text().then(function(t){
-          if (!r.ok) throw new Error(apiError(r.status, t));
-          return JSON.parse(t);
-        });
+        return r;
       });
     }
     return call(0, 0);
