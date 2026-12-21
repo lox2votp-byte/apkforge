@@ -1573,7 +1573,7 @@
   }
 
   function geminiGenerate(key, body, signal){
-    var busy = [], attempts = 0;
+    var busy = [], attempts = 0, toolsDropped = false;
     function call(i, pass){
       if (i >= GEMINI_MODELS.length){
         if (pass === 0 && busy.length && attempts < 12){
@@ -1589,8 +1589,8 @@
         body: JSON.stringify(body),
         signal: signal
       }).then(function(r){
-        if (r.status === 429 && body.tools && !body.__toolsDropped){
-          body.__toolsDropped = true; groundSkipped = true; delete body.tools; busy = []; attempts = 0; return call(0, 0);
+        if (r.status === 429 && body.tools && !toolsDropped){
+          toolsDropped = true; groundSkipped = true; delete body.tools; busy = []; attempts = 0; return call(0, 0);
         }
         if (r.status === 503 || r.status === 429){ if (busy.indexOf(GEMINI_MODELS[i]) < 0) busy.push(GEMINI_MODELS[i]); return call(i + 1, pass); }
         if (r.status === 404) return call(i + 1, pass);
