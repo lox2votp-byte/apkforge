@@ -471,8 +471,13 @@
         </div>
         <div class="ai-row" style="margin-top:8px">
           <a class="ai-keylink" id="aiKeyLink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">احصل على مفتاح Gemini مجاني</a>
-          <span class="ai-hint">المفتاح يُحفظ في هذا الجهاز فقط</span>
+          <span class="ai-hint">المفتاح يبقى في هذه الصفحة فقط ويُمحى عند إعادة التحميل</span>
         </div>
+        <div class="ai-row" style="margin-top:8px">
+          <label class="chk"><input type="checkbox" id="aiRemember"> احفظ المفتاح على هذا الجهاز</label>
+          <button type="button" class="mini" id="aiClearKey">امسح المفتاح</button>
+        </div>
+        <p class="hint" id="aiWarn" hidden>الحفظ يبقي المفتاح في هذا المتصفح، وأي صفحة أخرى على هذا النطاق قد تقرأه. لا تحفظه على جهاز مشترك.</p>
         <p class="hint">المتصفح يتصل بمزوّد الذكاء الاصطناعي مباشرة؛ مفتاحك لا يمر عبر أي سيرفر لنا. كل توليد يستهلك من حصة مفتاحك المجانية.</p>
 
         <div class="ai-actions">
@@ -1560,9 +1565,22 @@
   var groundSkipped = false;
 
   function provider(){ return ($('aiProvider') && $('aiProvider').value) || 'gemini'; }
+  var memKeys = {}, persistKeys = false;
   function storeFor(p){ return p === 'openrouter' ? OR_KEY_STORE : KEY_STORE; }
-  function getKey(p){ try { return localStorage.getItem(storeFor(p || provider())) || ''; } catch (e) { return ''; } }
-  function setKey(k, p){ var s = storeFor(p || provider()); try { if (k) localStorage.setItem(s, k); else localStorage.removeItem(s); } catch (e) {} }
+  function purgeSavedKeys(){ try { localStorage.removeItem(KEY_STORE); localStorage.removeItem(OR_KEY_STORE); } catch (e) {} }
+  purgeSavedKeys();
+  function getKey(p){ return memKeys[storeFor(p || provider())] || ''; }
+  function setKey(k, p){
+    var s = storeFor(p || provider());
+    if (k){ memKeys[s] = k; } else { delete memKeys[s]; }
+    try { if (k && persistKeys) localStorage.setItem(s, k); else localStorage.removeItem(s); } catch (e) {}
+  }
+  function clearKey(){
+    memKeys = {};
+    purgeSavedKeys();
+    if ($('aiKey')) $('aiKey').value = '';
+    if ($('aiStatus')) aiStatus('تم مسح المفتاح من هذه الصفحة.', '');
+  }
   function aiStatus(msg, cls){ var el = $('aiStatus'); el.textContent = msg || ''; el.className = 'status' + (cls ? ' ' + cls : ''); }
   function aiProgress(p, label){
     var box = $('aiProg');
@@ -1815,6 +1833,16 @@
   }
   $('aiProvider').addEventListener('change', syncProviderUI);
   $('aiKey').addEventListener('change', function(){ setKey(($('aiKey').value || '').trim()); });
+  if ($('aiRemember')){
+    persistKeys = !!$('aiRemember').checked;
+    $('aiRemember').addEventListener('change', function(){
+      persistKeys = !!$('aiRemember').checked;
+      var k = ($('aiKey').value || '').trim();
+      if (persistKeys && k) setKey(k); else purgeSavedKeys();
+      if ($('aiWarn')) $('aiWarn').hidden = !persistKeys;
+    });
+  }
+  if ($('aiClearKey')) $('aiClearKey').addEventListener('click', clearKey);
   syncProviderUI();
 
   setMode('url');
